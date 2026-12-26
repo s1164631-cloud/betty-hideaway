@@ -88,6 +88,9 @@ export class AudioEngine {
   private availableIds: Set<string> | null = null
   private fadeTimer = 0
   private listeners = new Set<TrackListener>()
+  private bgmStartPromise: Promise<{ playing: boolean; missingFile: boolean }> | null =
+    null
+  private letterStartPromise: Promise<boolean> | null = null
 
   get isUnlocked() {
     return this.unlocked
@@ -96,6 +99,10 @@ export class AudioEngine {
   get isBgmPlaying() {
     if (this.bgmUsingFile && this.bgmEl) return !this.bgmEl.paused
     return !!this.pad
+  }
+
+  get isLetterPlaying() {
+    return !!this.letterEl && !this.letterEl.paused
   }
 
   get usingFileBgm() {
@@ -144,8 +151,8 @@ export class AudioEngine {
         o.stop(ctx.currentTime + 0.01)
         this.unlocked = true
       }
-      if (this.letterWanted) await this.playLetterBgm()
-      if (this.bgmWanted) await this.playBgm()
+      if (this.letterWanted && !this.isLetterPlaying) await this.playLetterBgm()
+      if (this.bgmWanted && !this.isBgmPlaying) await this.playBgm()
       void this.syncCatSounds()
       return true
     } catch {
@@ -483,13 +490,37 @@ export class AudioEngine {
     this.ensureCtx()
     if (this.ctx?.state === 'suspended') await this.ctx.resume()
 
+    if (this.isBgmPlaying) {
+      this.startAmbience()
+      void this.syncStorm()
+      void this.syncForest()
+      return { playing: true, missingFile: !this.bgmUsingFile }
+    }
+
+    if (this.bgmStartPromise) return this.bgmStartPromise
+
+    this.bgmStartPromise = this.startBgm()
+    try {
+      return await this.bgmStartPromise
+    } finally {
+      this.bgmStartPromise = null
+    }
+  }
+
+  private async startBgm() {
     this.stopBgmInternal(false)
 
     const available = await this.resolveAvailable()
+    if (!this.bgmWanted) return { playing: false, missingFile: true }
+
     const track = this.pickTrack()
     if (track && available.size > 0) {
       try {
         await this.startTrack(track, false)
+        if (!this.bgmWanted) {
+          this.stopBgmInternal(false)
+          return { playing: false, missingFile: false }
+        }
         this.startAmbience()
         void this.syncStorm()
         void this.syncForest()
@@ -522,17 +553,34 @@ export class AudioEngine {
     this.letterWanted = true
     window.clearTimeout(this.letterFadeTimer)
     if (!this.unlocked) return false
+    if (this.letterStartPromise) return this.letterStartPromise
 
+    this.letterStartPromise = this.startLetterBgm()
+    try {
+      return await this.letterStartPromise
+    } finally {
+      this.letterStartPromise = null
+    }
+  }
+
+  private async startLetterBgm() {
     const el = this.letterEl ?? new Audio(LETTER_BGM_SRC)
     el.loop = true
     el.preload = 'auto'
     this.letterEl = el
-    if (!el.paused && el.volume >= LETTER_VOLUME - 0.01) return true
+    if (!el.paused) {
+      if (el.volume < LETTER_VOLUME - 0.01) {
+        this.fadeLetter(el, LETTER_VOLUME, LETTER_FADE_MS)
+      }
+      return true
+    }
 
     try {
-      if (el.paused) {
-        el.volume = 0
-        await el.play()
+      el.volume = 0
+      await el.play()
+      if (!this.letterWanted) {
+        el.pause()
+        return false
       }
       this.fadeLetter(el, LETTER_VOLUME, LETTER_FADE_MS)
       return true
