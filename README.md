@@ -17,6 +17,10 @@ https://s1164631-cloud.github.io/betty-hideaway/
 
 GitHub Pages is static, so Baidu plant identify is unavailable there and the garden falls back to local color matching. Local `npm run dev` still uses the Baidu proxy when `.env` keys are set.
 
+## Vercel
+
+`vercel --prod` publishes the garden and the Baidu identify endpoint at `POST /api/identify`. Set `BAIDU_API_KEY` and `BAIDU_SECRET_KEY` in the Vercel project environment. Do not commit `.env`.
+
 ## Demo features
 
 - Immersive Monet-inspired garden with time-of-day sky (dawn / day / dusk / night)
@@ -30,6 +34,7 @@ GitHub Pages is static, so Baidu plant identify is unavailable there and the gar
 
 ## Audio
 
+- Letter scene plays **Santa Lucia** when the letter appears and opens
 - BGM playlist in `public/sounds/` — tracks change with dawn / day / dusk / night, and drizzle days add **Rainy Mood**
   - Day: Blossom, Flowers, Garden, Easy Day, Acoustic Guitar 1
   - Dusk / night: Undertow, Sleep, Easy Day, The Swan

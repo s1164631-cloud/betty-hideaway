@@ -6,6 +6,7 @@ import {
   CAT_PURR_SRC,
   CAT_WALK_SRC,
   FOREST_WIND_SRC,
+  LETTER_BGM_SRC,
   RADIO_STATIC_SRC,
   SOFT_WIND_SRC,
   THUNDERSTORM_SRC,
@@ -31,7 +32,9 @@ const STATIC_VOLUME = 0.28
 const CAT_MEOW_VOLUME = 0.52
 const CAT_PURR_VOLUME = 0.2
 const CAT_WALK_VOLUME = 0.26
+const LETTER_VOLUME = 0.38
 const CROSSFADE_MS = 2200
+const LETTER_FADE_MS = 900
 
 export type CatSoundMood = 'sleep' | 'walk' | 'sit' | null
 
@@ -70,6 +73,10 @@ export class AudioEngine {
   private catWalkEl: HTMLAudioElement | null = null
   private catMood: CatSoundMood = null
   private meowEl: HTMLAudioElement | null = null
+  private letterEl: HTMLAudioElement | null = null
+  private letterWanted = false
+  private letterFadeTimer = 0
+  private letterFadeRaf = 0
   private lastMeow = -1
   private bgmUsingFile = false
   private pad: PadHandle | null = null
@@ -122,20 +129,22 @@ export class AudioEngine {
     }
   }
 
-  /** Call once from a click/pointer handler to satisfy browser autoplay rules. */
+  /** Call from a click/pointer handler to satisfy browser autoplay rules. */
   async unlock() {
-    if (this.unlocked) return true
     try {
       const ctx = this.ensureCtx()
       if (ctx.state === 'suspended') await ctx.resume()
-      const g = ctx.createGain()
-      g.gain.value = 0.0001
-      const o = ctx.createOscillator()
-      o.connect(g)
-      g.connect(ctx.destination)
-      o.start()
-      o.stop(ctx.currentTime + 0.01)
-      this.unlocked = true
+      if (!this.unlocked) {
+        const g = ctx.createGain()
+        g.gain.value = 0.0001
+        const o = ctx.createOscillator()
+        o.connect(g)
+        g.connect(ctx.destination)
+        o.start()
+        o.stop(ctx.currentTime + 0.01)
+        this.unlocked = true
+      }
+      if (this.letterWanted) await this.playLetterBgm()
       if (this.bgmWanted) await this.playBgm()
       void this.syncCatSounds()
       return true
@@ -506,6 +515,57 @@ export class AudioEngine {
   pauseBgm() {
     this.bgmWanted = false
     this.stopBgmInternal(true)
+  }
+
+  /** Loop Santa Lucia while the grandma letter is on screen. */
+  async playLetterBgm() {
+    this.letterWanted = true
+    window.clearTimeout(this.letterFadeTimer)
+    if (!this.unlocked) return false
+
+    const el = this.letterEl ?? new Audio(LETTER_BGM_SRC)
+    el.loop = true
+    el.preload = 'auto'
+    this.letterEl = el
+    if (!el.paused && el.volume >= LETTER_VOLUME - 0.01) return true
+
+    try {
+      if (el.paused) {
+        el.volume = 0
+        await el.play()
+      }
+      this.fadeLetter(el, LETTER_VOLUME, LETTER_FADE_MS)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  stopLetterBgm() {
+    this.letterWanted = false
+    const el = this.letterEl
+    if (!el) return
+    this.fadeLetter(el, 0, LETTER_FADE_MS)
+    window.clearTimeout(this.letterFadeTimer)
+    this.letterFadeTimer = window.setTimeout(() => {
+      if (this.letterWanted || this.letterEl !== el) return
+      el.pause()
+      el.currentTime = 0
+    }, LETTER_FADE_MS + 40)
+  }
+
+  private fadeLetter(el: HTMLAudioElement, to: number, ms: number) {
+    cancelAnimationFrame(this.letterFadeRaf)
+    const from = Math.min(1, Math.max(0, el.volume))
+    const target = Math.min(1, Math.max(0, to))
+    const start = performance.now()
+    const step = (now: number) => {
+      if (this.letterEl !== el) return
+      const t = Math.min(1, (now - start) / ms)
+      el.volume = Math.min(1, Math.max(0, from + (target - from) * t))
+      if (t < 1) this.letterFadeRaf = requestAnimationFrame(step)
+    }
+    this.letterFadeRaf = requestAnimationFrame(step)
   }
 
   private stopBgmInternal(resetWanted: boolean) {

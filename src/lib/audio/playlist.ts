@@ -103,6 +103,7 @@ export const CAT_MEOW_SRCS = [
 ] as const
 export const CAT_PURR_SRC = publicUrl('sounds/sfx-cat-purr.mp3')
 export const CAT_WALK_SRC = publicUrl('sounds/sfx-cat-walk.mp3')
+export const LETTER_BGM_SRC = publicUrl('sounds/bgm-santa-lucia.mp3')
 
 export function tracksForMood(mood: GardenMood, available: Set<string>) {
   const wanted = mood.drizzle

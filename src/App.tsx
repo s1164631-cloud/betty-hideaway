@@ -63,6 +63,8 @@ export default function App() {
     bgmTrack,
     setGardenMood,
     toggleBgm,
+    playLetterBgm,
+    stopLetterBgm,
     playSfx,
   } = useAudio()
 
@@ -100,6 +102,17 @@ export default function App() {
       wind: windStrength,
     })
   }, [setGardenMood, timeOfDay, windStrength])
+
+  useEffect(() => {
+    if (mode !== 'letter') {
+      stopLetterBgm()
+      return
+    }
+    void playLetterBgm()
+    return () => {
+      stopLetterBgm()
+    }
+  }, [mode, playLetterBgm, stopLetterBgm])
 
   const flowersRef = useRef(flowers)
   flowersRef.current = flowers
@@ -232,9 +245,11 @@ export default function App() {
         <GardenLetter
           onOpenSeal={() => {
             void playSfx('click')
+            void playLetterBgm()
           }}
           onEnterGarden={() => {
             void playSfx('click')
+            stopLetterBgm()
             setMode('garden')
           }}
         />

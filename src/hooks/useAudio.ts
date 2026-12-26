@@ -14,7 +14,7 @@ export function useAudio() {
   const unlocking = useRef(false)
 
   const unlock = useCallback(async () => {
-    if (unlocking.current || audioEngine.isUnlocked) {
+    if (unlocking.current) {
       setUnlocked(audioEngine.isUnlocked)
       return
     }
@@ -28,8 +28,8 @@ export function useAudio() {
     const onFirst = () => {
       void unlock()
     }
-    window.addEventListener('pointerdown', onFirst, { once: true })
-    window.addEventListener('keydown', onFirst, { once: true })
+    window.addEventListener('pointerdown', onFirst)
+    window.addEventListener('keydown', onFirst)
     return () => {
       window.removeEventListener('pointerdown', onFirst)
       window.removeEventListener('keydown', onFirst)
@@ -78,6 +78,15 @@ export function useAudio() {
     [unlock],
   )
 
+  const playLetterBgm = useCallback(async () => {
+    if (!audioEngine.isUnlocked) await unlock()
+    return audioEngine.playLetterBgm()
+  }, [unlock])
+
+  const stopLetterBgm = useCallback(() => {
+    audioEngine.stopLetterBgm()
+  }, [])
+
   useEffect(() => {
     return () => {
       audioEngine.pauseBgm()
@@ -93,6 +102,8 @@ export function useAudio() {
     setGardenMood,
     toggleBgm,
     setBgmEnabled,
+    playLetterBgm,
+    stopLetterBgm,
     playSfx,
   }
 }
