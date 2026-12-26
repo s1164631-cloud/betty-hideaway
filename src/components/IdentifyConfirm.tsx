@@ -32,9 +32,14 @@ export function IdentifyConfirm({
             : `辨識結果：${result.plant.name}`}
         </h2>
         <p className="identify-meta">
-          {result.source === 'plantnet' ? 'PlantNet' : '色彩分析'} · 信心{' '}
-          {Math.round(result.confidence * 100)}%
+          {result.source === 'baidu'
+            ? '百度植物識別'
+            : result.source === 'manual'
+              ? '手動選擇'
+              : '色彩分析'}{' '}
+          · 信心 {Math.round(result.confidence * 100)}%
         </p>
+        {result.note && <p className="identify-hint">{result.note}</p>}
         <p className="identify-hint">
           {result.isMystery
             ? '請選一個最接近的花名，再種入花園'

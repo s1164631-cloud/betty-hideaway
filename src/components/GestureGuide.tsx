@@ -26,14 +26,14 @@ const HAND_STEPS = [
 
 const BLOW_STEPS = [
   {
-    title: '允許麥克風',
-    body: '開啟吹氣風動後，請允許瀏覽器使用麥克風。說話通常不會觸發，需要輕輕吹氣。',
-    icon: '🎙️',
+    title: '允許攝影機',
+    body: '開啟揮手風動後，請允許瀏覽器使用攝影機。左下角會出現手勢視窗。',
+    icon: '📷',
   },
   {
-    title: '對著麥克風吹氣',
-    body: '持續約 0.3 秒以上，花園會顯示「風來了」，花朵搖曳、花瓣飄散、水面泛起漣漪。',
-    icon: '💨',
+    title: '左右揮手',
+    body: '把手伸進畫面，從左向右或從右向左揮動。花園會顯示「風來了」，花朵搖曳、花瓣飄散、水面泛起漣漪。',
+    icon: '👋',
   },
 ]
 
@@ -64,7 +64,7 @@ export function GestureGuide({ open, mode, onClose }: Props) {
         </button>
 
         <p className="guide-kicker">
-          {mode === 'hand' ? '手勢取放引導' : '吹氣風動引導'}
+          {mode === 'hand' ? '手勢取放引導' : '揮手風動引導'}
         </p>
         <div className="guide-icon" aria-hidden>
           {current.icon}

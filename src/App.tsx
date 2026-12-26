@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { CaptureView } from './components/CaptureView'
+import { GardenLetter } from './components/GardenLetter'
 import { GardenView } from './components/GardenView'
 import { HealingCard } from './components/HealingCard'
 import { IdentifyConfirm } from './components/IdentifyConfirm'
 import { PlantSprite } from './components/PlantSprite'
 import { ProcessingOverlay } from './components/ProcessingOverlay'
 import type { GardenFlower, PlantTemplate } from './data/plants'
-import { useBlowDetection } from './hooks/useBlowDetection'
+import { useWaveWind } from './hooks/useWaveWind'
 import { useHandTracking } from './hooks/useHandTracking'
 import {
   GestureController,
@@ -20,10 +21,11 @@ import {
 } from './lib/identify'
 import { applyMonetFilter } from './lib/monetFilter'
 import { getTimeOfDay, loadGarden, saveGarden } from './lib/storage'
+import { isDrizzleDay } from './lib/weather'
 import { useAudio } from './hooks/useAudio'
 import './App.css'
 
-type Mode = 'garden' | 'capture' | 'confirm' | 'success'
+type Mode = 'letter' | 'garden' | 'capture' | 'confirm' | 'success'
 
 type PendingResult = {
   flower: GardenFlower
@@ -47,7 +49,7 @@ function randomPosition(existing: GardenFlower[]) {
 
 export default function App() {
   const [flowers, setFlowers] = useState<GardenFlower[]>(() => loadGarden())
-  const [mode, setMode] = useState<Mode>('garden')
+  const [mode, setMode] = useState<Mode>('letter')
   const [processing, setProcessing] = useState(false)
   const [selected, setSelected] = useState<GardenFlower | null>(null)
   const [pending, setPending] = useState<PendingResult | null>(null)
@@ -58,6 +60,8 @@ export default function App() {
   const {
     bgmOn,
     bgmMissingFile,
+    bgmTrack,
+    setGardenMood,
     toggleBgm,
     playSfx,
   } = useAudio()
@@ -80,17 +84,22 @@ export default function App() {
     error: handError,
     hand,
     videoEl: handVideo,
-  } = useHandTracking(handEnabled && inGarden)
+  } = useHandTracking((handEnabled || blowEnabled) && inGarden)
 
   const {
     windStrength,
     triggered: windTriggered,
-    error: blowError,
-    ready: blowReady,
-    blowing,
-    micLevel,
+    waving,
     triggerDemoWind,
-  } = useBlowDetection(blowEnabled && inGarden)
+  } = useWaveWind(blowEnabled && inGarden, hand, handStatus === 'ready')
+
+  useEffect(() => {
+    setGardenMood({
+      timeOfDay,
+      drizzle: isDrizzleDay(),
+      wind: windStrength,
+    })
+  }, [setGardenMood, timeOfDay, windStrength])
 
   const flowersRef = useRef(flowers)
   flowersRef.current = flowers
@@ -167,8 +176,9 @@ export default function App() {
       plantedAt: new Date().toISOString(),
       x: pos.x,
       y: pos.y,
-      scale: 0.85 + Math.random() * 0.35,
+      scale: 0.95 + Math.random() * 0.25,
       palette: plant.palette,
+      arrangement: 'bouquet',
     }
     setFlowers((prev) => [...prev, flower])
     setHighlightId(flower.id)
@@ -182,6 +192,7 @@ export default function App() {
     rawDataUrl: string,
     forcedPlantId?: string,
   ) => {
+    void playSfx('static')
     setProcessing(true)
     setMode('garden')
 
@@ -217,6 +228,17 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {mode === 'letter' && (
+        <GardenLetter
+          onOpenSeal={() => {
+            void playSfx('click')
+          }}
+          onEnterGarden={() => {
+            void playSfx('click')
+            setMode('garden')
+          }}
+        />
+      )}
       {(mode === 'garden' || mode === 'confirm' || mode === 'success') && (
         <GardenView
           flowers={flowers}
@@ -227,17 +249,42 @@ export default function App() {
             void toggleBgm()
           }}
           bgmMissing={bgmMissingFile}
+          bgmTrack={bgmTrack}
           onCapture={() => {
             void playSfx('click')
+            void playSfx('static')
             setMode('capture')
           }}
           onSelectFlower={(f) => {
             void playSfx('select')
             setSelected(f)
           }}
+          onMoveFlower={(id, x, y) => {
+            setFlowers((prev) =>
+              prev.map((f) => (f.id === id ? { ...f, x, y } : f)),
+            )
+          }}
           onDeleteFlower={(id) => {
             void playSfx('click')
             setFlowers((prev) => prev.filter((f) => f.id !== id))
+            setSelected((current) => (current?.id === id ? null : current))
+          }}
+          onRenameFlower={(id, plant) => {
+            void playSfx('select')
+            const apply = (flower: GardenFlower): GardenFlower =>
+              flower.id === id
+                ? {
+                    ...flower,
+                    plantId: plant.id,
+                    name: plant.name,
+                    scientificName: plant.scientificName,
+                    languageOfFlower: plant.languageOfFlower,
+                    healingQuote: plant.healingQuote,
+                    palette: plant.palette,
+                  }
+                : flower
+            setFlowers((prev) => prev.map(apply))
+            setSelected((current) => (current ? apply(current) : current))
           }}
           highlightId={highlightId}
           handEnabled={handEnabled}
@@ -264,10 +311,8 @@ export default function App() {
           handVideo={handVideo}
           windStrength={windStrength}
           windTriggered={windTriggered}
-          blowError={blowError}
-          blowReady={blowReady}
-          blowing={blowing}
-          micLevel={micLevel}
+          blowReady={handStatus === 'ready'}
+          blowing={waving}
           onDemoWind={triggerDemoWind}
         />
       )}
@@ -298,6 +343,7 @@ export default function App() {
           }
           onRetry={() => {
             void playSfx('click')
+            void playSfx('static')
             setPendingIdentify(null)
             setMode('capture')
           }}
@@ -313,7 +359,7 @@ export default function App() {
             <h2>{pending.flower.name}</h2>
             <p className="success-sci">{pending.flower.scientificName}</p>
             <p className="success-meaning">{pending.flower.languageOfFlower}</p>
-            <p className="success-growth">已種下種子 · 明天會長出幼苗</p>
+            <p className="success-growth">已種下一束{pending.flower.name}</p>
             <div className="success-actions">
               <button
                 type="button"
@@ -332,6 +378,7 @@ export default function App() {
                 className="ghost-btn"
                 onClick={() => {
                   void playSfx('click')
+                  void playSfx('static')
                   setPending(null)
                   setMode('capture')
                 }}

@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { audioEngine } from '../lib/audio/AudioEngine'
 import type { SfxName } from '../lib/audio/paths'
+import type { BgmTrack, GardenMood } from '../lib/audio/playlist'
 
 /**
- * Garden audio hook — unlocks on first gesture, manages BGM + SFX.
- *
- * Files (optional):
- *   public/sounds/bgm.mp3
- *   public/sounds/click.wav | select.wav | success.wav
- * Missing files → Web Audio synth fallbacks.
+ * Garden audio hook — unlocks on first gesture, manages playlist BGM + SFX.
  */
 export function useAudio() {
   const [unlocked, setUnlocked] = useState(false)
   const [bgmOn, setBgmOn] = useState(false)
   const [bgmMissingFile, setBgmMissingFile] = useState(false)
+  const [bgmTrack, setBgmTrack] = useState<BgmTrack | null>(null)
   const unlocking = useRef(false)
 
   const unlock = useCallback(async () => {
@@ -27,7 +24,6 @@ export function useAudio() {
     unlocking.current = false
   }, [])
 
-  // Unlock after the first real user gesture (autoplay policy)
   useEffect(() => {
     const onFirst = () => {
       void unlock()
@@ -40,6 +36,8 @@ export function useAudio() {
     }
   }, [unlock])
 
+  useEffect(() => audioEngine.subscribe(setBgmTrack), [])
+
   const playSfx = useCallback(
     async (name: SfxName) => {
       if (!audioEngine.isUnlocked) await unlock()
@@ -47,6 +45,10 @@ export function useAudio() {
     },
     [unlock],
   )
+
+  const setGardenMood = useCallback((mood: GardenMood) => {
+    audioEngine.setMood(mood)
+  }, [])
 
   const toggleBgm = useCallback(async () => {
     if (!audioEngine.isUnlocked) await unlock()
@@ -87,6 +89,8 @@ export function useAudio() {
     unlock,
     bgmOn,
     bgmMissingFile,
+    bgmTrack,
+    setGardenMood,
     toggleBgm,
     setBgmEnabled,
     playSfx,

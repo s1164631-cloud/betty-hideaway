@@ -22,10 +22,32 @@ export function CaptureView({ onCapture, onCancel, onPickPlant }: Props) {
 
     const start = async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
-          audio: false,
-        })
+        if (!navigator.mediaDevices?.getUserMedia) {
+          setCameraError('這個瀏覽器不支援鏡頭，請改用上傳圖片或手動選花。')
+          return
+        }
+
+        let stream: MediaStream
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+            audio: false,
+          })
+        } catch (firstErr) {
+          // Mac / desktop often has no rear camera; fall back to any camera.
+          if (
+            firstErr instanceof DOMException &&
+            (firstErr.name === 'OverconstrainedError' ||
+              firstErr.name === 'NotFoundError')
+          ) {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false,
+            })
+          } else {
+            throw firstErr
+          }
+        }
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop())
           return
@@ -49,8 +71,25 @@ export function CaptureView({ onCapture, onCancel, onPickPlant }: Props) {
           raf = requestAnimationFrame(tick)
         }
         raf = requestAnimationFrame(tick)
-      } catch {
-        setCameraError('無法開啟鏡頭，請改用上傳圖片或手動選花。')
+      } catch (err) {
+        const denied =
+          err instanceof DOMException &&
+          (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')
+        const missing =
+          err instanceof DOMException &&
+          (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError')
+        const busy =
+          err instanceof DOMException &&
+          (err.name === 'NotReadableError' || err.name === 'TrackStartError')
+        setCameraError(
+          denied
+            ? '鏡頭權限被拒絕。請在網址列允許攝影機，然後重新整理。'
+            : missing
+              ? '找不到可用鏡頭，請改用上傳圖片或手動選花。'
+              : busy
+                ? '鏡頭正被其他程式使用，請關閉後再試。'
+                : '無法開啟鏡頭，請改用上傳圖片或手動選花。',
+        )
       }
     }
 

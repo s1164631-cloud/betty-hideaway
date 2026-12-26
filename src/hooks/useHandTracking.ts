@@ -134,8 +134,8 @@ export function useHandTracking(enabled: boolean) {
         setStatus(denied ? 'denied' : 'error')
         setError(
           denied
-            ? '請允許攝影機權限以啟用手勢取放'
-            : '手勢追蹤啟動失敗，請稍後再試',
+            ? '請允許攝影機權限以啟用手勢與揮手起風'
+            : '攝影機追蹤啟動失敗，請稍後再試',
         )
       }
     }

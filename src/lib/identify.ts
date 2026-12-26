@@ -9,25 +9,27 @@ export type IdentifyResult = {
   plant: PlantTemplate
   confidence: number
   isMystery: boolean
-  source: 'plantnet' | 'local' | 'manual'
+  source: 'baidu' | 'local' | 'manual'
   candidates: Array<{ plant: PlantTemplate; score: number }>
+  /** Extra UI note, e.g. Baidu error then local fallback */
+  note?: string
 }
 
-/** Extra names for PlantNet / common-name matching */
+/** Extra names for Baidu / common-name matching, including Simplified Chinese. */
 const ALIASES: Record<string, string[]> = {
-  rose: ['月季', '玫瑰', '薔薇', '中國薔薇', 'rosa', 'china rose'],
+  rose: ['月季', '玫瑰', '薔薇', '蔷薇', '中國薔薇', '中国蔷薇', 'rosa', 'china rose'],
   lavender: ['薰衣草', 'lavandula', 'lavender'],
   sunflower: ['向日葵', 'helianthus', 'sunflower'],
-  "babys-breath": ['滿天星', 'gypsophila', "baby's breath", 'babys breath'],
-  daisy: ['雛菊', 'bellis', 'daisy', '延命菊'],
-  hydrangea: ['繡球', '繡球花', 'hydrangea', '八仙花'],
-  sakura: ['櫻花', '櫻', 'prunus', 'sakura', 'cherry blossom'],
-  succulent: ['多肉', '多肉植物', 'echeveria', 'succulent', '石蓮'],
+  "babys-breath": ['滿天星', '满天星', 'gypsophila', "baby's breath", 'babys breath'],
+  daisy: ['雛菊', '雏菊', 'bellis', 'daisy', '延命菊'],
+  hydrangea: ['繡球', '绣球', '繡球花', '绣球花', 'hydrangea', '八仙花'],
+  sakura: ['櫻花', '樱花', '櫻', '樱', 'prunus', 'sakura', 'cherry blossom'],
+  succulent: ['多肉', '多肉植物', 'echeveria', 'succulent', '石蓮', '石莲'],
   mint: ['薄荷', 'mentha', 'mint'],
-  aloe: ['蘆薈', 'aloe'],
-  'water-lily': ['睡蓮', 'nymphaea', 'water lily', 'lotus', '荷花', '蓮花'],
-  ginkgo: ['銀杏', 'ginkgo', '公孫樹'],
-  clover: ['四葉草', '三葉草', 'trifolium', 'clover'],
+  aloe: ['蘆薈', '芦荟', 'aloe'],
+  'water-lily': ['睡蓮', '睡莲', 'nymphaea', 'water lily', 'lotus', '荷花', '蓮花', '莲花', '莲'],
+  ginkgo: ['銀杏', '银杏', 'ginkgo', '公孫樹', '公孙树'],
+  clover: ['四葉草', '四叶草', '三葉草', '三叶草', 'trifolium', 'clover'],
   dandelion: ['蒲公英', 'taraxacum', 'dandelion'],
 }
 
@@ -304,93 +306,166 @@ function matchLibraryByNames(
   return null
 }
 
-async function identifyWithPlantNet(
-  imageDataUrl: string,
-): Promise<IdentifyResult | null> {
-  const apiKey = import.meta.env.VITE_PLANTNET_API_KEY as string | undefined
-  if (!apiKey) return null
+/** Ensure Baidu gets a real JPEG (canvas/camera may be webp/png). */
+async function toJpegBlob(imageDataUrl: string): Promise<Blob> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image()
+    el.onload = () => resolve(el)
+    el.onerror = () => reject(new Error('image load failed'))
+    el.src = imageDataUrl
+  })
+  const maxSide = 1280
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height, 1))
+  const w = Math.max(1, Math.round(img.width * scale))
+  const h = Math.max(1, Math.round(img.height * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('canvas unsupported')
+  ctx.drawImage(img, 0, 0, w, h)
 
+  // Prefer toBlob; fall back to toDataURL (some embedded browsers lack toBlob)
+  const blob = await new Promise<Blob | null>((resolve) => {
+    if (typeof canvas.toBlob === 'function') {
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.88)
+    } else {
+      resolve(null)
+    }
+  })
+  if (blob && blob.size > 0) return blob
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.88)
+  const viaFetch = await (await fetch(dataUrl)).blob()
+  if (!viaFetch.size) throw new Error('jpeg encode empty')
+  return viaFetch
+}
+
+type BaiduOutcome =
+  | { ok: true; result: IdentifyResult }
+  | { ok: false; error: string }
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const buffer = await blob.arrayBuffer()
+  const bytes = new Uint8Array(buffer)
+  let binary = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
+  }
+  return btoa(binary)
+}
+
+async function identifyWithBaidu(imageDataUrl: string): Promise<BaiduOutcome> {
   try {
-    const blob = await (await fetch(imageDataUrl)).blob()
-    const form = new FormData()
-    form.append('images', blob, 'plant.jpg')
-    form.append('organs', 'auto')
+    const jpeg = await toJpegBlob(imageDataUrl)
+    const image = await blobToBase64(jpeg)
 
-    const res = await fetch(
-      `/api/plantnet/v2/identify/all?api-key=${encodeURIComponent(apiKey)}&lang=zh&nb-results=5`,
-      { method: 'POST', body: form },
-    )
-    if (!res.ok) return null
-    const json = (await res.json()) as {
-      results?: Array<{
-        score: number
-        species: {
-          scientificNameWithoutAuthor?: string
-          commonNames?: string[]
-          family?: { scientificName?: string }
-        }
-      }>
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), 25000)
+
+    let res: Response
+    try {
+      res = await fetch('/api/identify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image }),
+        signal: controller.signal,
+      })
+    } finally {
+      window.clearTimeout(timer)
     }
 
-    const results = json.results ?? []
-    if (!results.length) return null
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      console.warn('Baidu plant HTTP', res.status, text.slice(0, 300))
+      let detail = ''
+      try {
+        detail = (JSON.parse(text) as { error?: string }).error ?? ''
+      } catch {
+        detail = text.slice(0, 80)
+      }
+      return {
+        ok: false,
+        error: detail || `HTTP ${res.status}`,
+      }
+    }
+
+    const json = (await res.json()) as {
+      result?: Array<{ name?: string; score?: number }>
+    }
+    const results = (json.result ?? []).filter((r) => r.name)
+    if (!results.length) {
+      return {
+        ok: true,
+        result: mysteryResult(0.2, [], 'baidu'),
+      }
+    }
 
     const candidates: IdentifyResult['candidates'] = []
     for (const r of results) {
-      const matched = matchLibraryByNames(
-        r.species.scientificNameWithoutAuthor,
-        r.species.commonNames ?? [],
-      )
+      const matched = matchLibraryByNames(undefined, [r.name ?? ''])
+      const score = r.score ?? 0
       if (matched && !candidates.some((c) => c.plant.id === matched.id)) {
-        candidates.push({ plant: matched, score: r.score })
+        candidates.push({ plant: matched, score })
       }
     }
 
     const top = results[0]
-    const mapped = matchLibraryByNames(
-      top.species.scientificNameWithoutAuthor,
-      top.species.commonNames ?? [],
-    )
+    const topScore = top.score ?? 0
+    const mapped = matchLibraryByNames(undefined, [top.name ?? ''])
 
-    if (!mapped || top.score < 0.35) {
-      // Keep PlantNet common name even if not in healing library
-      if (top.score >= 0.35) {
-        const name =
-          top.species.commonNames?.[0] ??
-          top.species.scientificNameWithoutAuthor ??
-          '神秘花'
-        return {
+    if (!mapped && topScore >= 0.2) {
+      return {
+        ok: true,
+        result: {
           plant: {
             ...MYSTERY_PLANT,
-            name,
-            scientificName:
-              top.species.scientificNameWithoutAuthor ?? 'Unknown',
-            family: top.species.family?.scientificName ?? '未知',
+            name: top.name ?? '神秘花',
+            scientificName: 'Unknown',
+            family: '未知',
             healingQuote:
               GENERIC_QUOTES[Math.floor(Math.random() * GENERIC_QUOTES.length)],
           },
-          confidence: top.score,
+          confidence: topScore,
           isMystery: true,
-          source: 'plantnet',
+          source: 'baidu',
           candidates,
-        }
+        },
       }
-      return mysteryResult(top.score, candidates, 'plantnet')
+    }
+
+    if (mapped && topScore >= 0.15) {
+      return {
+        ok: true,
+        result: {
+          plant: mapped,
+          confidence: Math.min(0.99, topScore),
+          isMystery: false,
+          source: 'baidu',
+          candidates:
+            candidates.length > 0
+              ? candidates
+              : [{ plant: mapped, score: topScore }],
+        },
+      }
     }
 
     return {
-      plant: mapped,
-      confidence: top.score,
-      isMystery: false,
-      source: 'plantnet',
-      candidates:
-        candidates.length > 0
-          ? candidates
-          : [{ plant: mapped, score: top.score }],
+      ok: true,
+      result: mysteryResult(
+        Math.max(topScore, 0.05),
+        candidates.length > 0 ? candidates : [],
+        'baidu',
+      ),
     }
   } catch (err) {
-    console.warn('PlantNet identify failed, falling back to local', err)
-    return null
+    const msg = err instanceof Error ? err.message : String(err)
+    console.warn('Baidu identify failed, falling back to local', err)
+    return {
+      ok: false,
+      error: msg.includes('abort') ? '請求逾時' : msg,
+    }
   }
 }
 
@@ -413,31 +488,40 @@ function identifyLocal(profile: ColorProfile): IdentifyResult {
   }
 }
 
-/** Prefer PlantNet when configured; otherwise improved local color matching. */
+/** Prefer Baidu plant recognition; fall back to local color matching. */
 export async function identifyPlant(
   imageDataUrl: string,
 ): Promise<IdentifyResult> {
-  const remote = await identifyWithPlantNet(imageDataUrl)
-  if (remote && (!remote.isMystery || remote.confidence >= 0.35)) {
-    return remote
+  const attempt = await identifyWithBaidu(imageDataUrl)
+
+  if (attempt.ok) {
+    const remote = attempt.result
+    if (!remote.isMystery) return remote
+
+    const image = await loadImageData(imageDataUrl)
+    const profile = analyzeColors(image)
+    const local = identifyLocal(profile)
+    const merged = [...remote.candidates]
+    for (const c of local.candidates) {
+      if (!merged.some((m) => m.plant.id === c.plant.id)) merged.push(c)
+    }
+    return {
+      ...remote,
+      candidates: merged.slice(0, 8),
+      note:
+        remote.confidence < 0.2
+          ? '百度植物識別未確定品種，請手動選擇'
+          : remote.note,
+    }
   }
 
   const image = await loadImageData(imageDataUrl)
   const profile = analyzeColors(image)
   const local = identifyLocal(profile)
-
-  // If PlantNet returned mystery but local is confident, prefer local mapping
-  if (remote?.isMystery && !local.isMystery) return local
-  if (remote) {
-    return {
-      ...remote,
-      candidates:
-        remote.candidates.length > 0
-          ? remote.candidates
-          : local.candidates,
-    }
+  return {
+    ...local,
+    note: `百度植物識別失敗（${attempt.error}），已改用本機色彩分析`,
   }
-  return local
 }
 
 export function pickManualPlant(plantId: string): IdentifyResult {

@@ -184,6 +184,8 @@ export type GardenFlower = {
   y: number
   scale: number
   palette: [string, string, string]
+  /** Newly identified plants are placed as a bouquet. Older saves stay single stems. */
+  arrangement?: 'stem' | 'bouquet'
 }
 
 export function createSeedGarden(): GardenFlower[] {

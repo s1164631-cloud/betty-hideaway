@@ -70,19 +70,31 @@ export function PlantSprite({ flower, className = '', showLabel = true }: Props)
           fill="rgba(10, 24, 22, 0.35)"
         />
 
-        {stage === 'seed' && <SeedBody gid={gid} />}
-        {stage === 'sprout' && <SproutBody gid={gid} morph={morph} />}
-        {stage === 'young' && (
-          <YoungBody gid={gid} morph={morph} c0={c0} c1={c1} />
-        )}
-        {stage === 'mature' && (
-          <MatureBody
+        {flower.arrangement === 'bouquet' ? (
+          <BouquetBody
             gid={gid}
             morph={morph}
             c0={c0}
             c1={c1}
             c2={c2}
           />
+        ) : (
+          <>
+            {stage === 'seed' && <SeedBody gid={gid} />}
+            {stage === 'sprout' && <SproutBody gid={gid} morph={morph} />}
+            {stage === 'young' && (
+              <YoungBody gid={gid} morph={morph} c0={c0} c1={c1} />
+            )}
+            {stage === 'mature' && (
+              <MatureBody
+                gid={gid}
+                morph={morph}
+                c0={c0}
+                c1={c1}
+                c2={c2}
+              />
+            )}
+          </>
         )}
       </svg>
 
@@ -92,6 +104,41 @@ export function PlantSprite({ flower, className = '', showLabel = true }: Props)
         </span>
       )}
     </div>
+  )
+}
+
+function BouquetBody({
+  gid,
+  morph,
+  c0,
+  c1,
+  c2,
+}: {
+  gid: string
+  morph: Morphology
+  c0: string
+  c1: string
+  c2: string
+}) {
+  const stems = [
+    { x: 0, y: -10, rot: 0, scale: 0.7 },
+    { x: -16, y: -2, rot: -14, scale: 0.62 },
+    { x: 16, y: -2, rot: 14, scale: 0.62 },
+    { x: -9, y: 6, rot: -6, scale: 0.58 },
+    { x: 10, y: 6, rot: 8, scale: 0.58 },
+  ]
+
+  return (
+    <g className="bouquet-body">
+      {stems.map((stem) => (
+        <g
+          key={`${stem.x}-${stem.y}-${stem.rot}`}
+          transform={`translate(${stem.x} ${stem.y}) translate(60 146) rotate(${stem.rot}) scale(${stem.scale}) translate(-60 -146)`}
+        >
+          <MatureBody gid={gid} morph={morph} c0={c0} c1={c1} c2={c2} />
+        </g>
+      ))}
+    </g>
   )
 }
 
