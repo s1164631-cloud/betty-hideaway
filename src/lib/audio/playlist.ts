@@ -1,3 +1,5 @@
+import { publicUrl } from '../publicUrl'
+
 export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night'
 
 export type GardenMood = {
@@ -21,7 +23,7 @@ export const BGM_TRACKS: BgmTrack[] = [
     title: 'Blossom',
     artist: 'Roa Music',
     credit: 'Blossom — Roa Music (CC BY 3.0)',
-    src: '/sounds/bgm.mp3',
+    src: publicUrl('sounds/bgm.mp3'),
     moods: ['dawn', 'day'],
   },
   {
@@ -29,7 +31,7 @@ export const BGM_TRACKS: BgmTrack[] = [
     title: 'Flowers',
     artist: 'FSCM Productions',
     credit: 'Flowers — FSCM Productions (CC BY 4.0)',
-    src: '/sounds/bgm-flowers.mp3',
+    src: publicUrl('sounds/bgm-flowers.mp3'),
     moods: ['dawn', 'day'],
   },
   {
@@ -37,7 +39,7 @@ export const BGM_TRACKS: BgmTrack[] = [
     title: 'Garden',
     artist: 'KV',
     credit: 'Garden — KV (CC BY 4.0)',
-    src: '/sounds/bgm-garden.mp3',
+    src: publicUrl('sounds/bgm-garden.mp3'),
     moods: ['day'],
   },
   {
@@ -45,7 +47,7 @@ export const BGM_TRACKS: BgmTrack[] = [
     title: 'Undertow',
     artist: 'Scott Buckley',
     credit: 'Undertow — Scott Buckley (CC BY 4.0)',
-    src: '/sounds/bgm-undertow.mp3',
+    src: publicUrl('sounds/bgm-undertow.mp3'),
     moods: ['dusk', 'night'],
   },
   {
@@ -53,7 +55,7 @@ export const BGM_TRACKS: BgmTrack[] = [
     title: 'Sleep',
     artist: 'Scott Buckley',
     credit: 'Sleep — Scott Buckley (CC BY 4.0)',
-    src: '/sounds/bgm-sleep.mp3',
+    src: publicUrl('sounds/bgm-sleep.mp3'),
     moods: ['night'],
   },
   {
@@ -61,7 +63,7 @@ export const BGM_TRACKS: BgmTrack[] = [
     title: 'Rainy Mood',
     artist: 'FSM Team',
     credit: 'Rainy Mood — FSM Team (CC BY 3.0)',
-    src: '/sounds/bgm-rainy-mood.mp3',
+    src: publicUrl('sounds/bgm-rainy-mood.mp3'),
     moods: ['rain'],
   },
   {
@@ -69,7 +71,7 @@ export const BGM_TRACKS: BgmTrack[] = [
     title: 'Easy Day',
     artist: 'Kevin MacLeod',
     credit: 'Easy Day — Kevin MacLeod (incompetech.com, CC BY 4.0)',
-    src: '/sounds/bgm-easy-day.mp3',
+    src: publicUrl('sounds/bgm-easy-day.mp3'),
     moods: ['dawn', 'day', 'dusk'],
   },
   {
@@ -77,7 +79,7 @@ export const BGM_TRACKS: BgmTrack[] = [
     title: 'Acoustic Guitar 1',
     artist: 'Audionautix',
     credit: 'Acoustic Guitar 1 — Jason Shaw / Audionautix (CC BY 4.0)',
-    src: '/sounds/bgm-acoustic-guitar.mp3',
+    src: publicUrl('sounds/bgm-acoustic-guitar.mp3'),
     moods: ['dawn', 'day'],
   },
   {
@@ -85,22 +87,22 @@ export const BGM_TRACKS: BgmTrack[] = [
     title: 'The Swan',
     artist: 'The Soundlings',
     credit: 'The Swan — The Soundlings',
-    src: '/sounds/bgm-the-swan.mp3',
+    src: publicUrl('sounds/bgm-the-swan.mp3'),
     moods: ['dusk', 'night'],
   },
 ]
 
-export const THUNDERSTORM_SRC = '/sounds/ambience-thunderstorm.mp3'
-export const FOREST_WIND_SRC = '/sounds/ambience-forest-wind.mp3'
-export const SOFT_WIND_SRC = '/sounds/sfx-soft-wind.mp3'
-export const WIND_CHIMES_SRC = '/sounds/sfx-wind-chimes.mp3'
-export const RADIO_STATIC_SRC = '/sounds/sfx-radio-static.mp3'
+export const THUNDERSTORM_SRC = publicUrl('sounds/ambience-thunderstorm.mp3')
+export const FOREST_WIND_SRC = publicUrl('sounds/ambience-forest-wind.mp3')
+export const SOFT_WIND_SRC = publicUrl('sounds/sfx-soft-wind.mp3')
+export const WIND_CHIMES_SRC = publicUrl('sounds/sfx-wind-chimes.mp3')
+export const RADIO_STATIC_SRC = publicUrl('sounds/sfx-radio-static.mp3')
 export const CAT_MEOW_SRCS = [
-  '/sounds/sfx-cat-meow-a.mp3',
-  '/sounds/sfx-cat-meow-b.mp3',
+  publicUrl('sounds/sfx-cat-meow-a.mp3'),
+  publicUrl('sounds/sfx-cat-meow-b.mp3'),
 ] as const
-export const CAT_PURR_SRC = '/sounds/sfx-cat-purr.mp3'
-export const CAT_WALK_SRC = '/sounds/sfx-cat-walk.mp3'
+export const CAT_PURR_SRC = publicUrl('sounds/sfx-cat-purr.mp3')
+export const CAT_WALK_SRC = publicUrl('sounds/sfx-cat-walk.mp3')
 
 export function tracksForMood(mood: GardenMood, available: Set<string>) {
   const wanted = mood.drizzle

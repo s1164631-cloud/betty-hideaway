@@ -17,16 +17,18 @@
  *   VITE_BGM_URL=/sounds/bgm.mp3
  */
 
-export const SOUND_DIR = '/sounds'
+import { publicUrl } from '../publicUrl'
+
+export const SOUND_DIR = publicUrl('sounds')
 
 export const SOUND_PATHS = {
-  bgm: import.meta.env.VITE_BGM_URL || `${SOUND_DIR}/bgm.mp3`,
+  bgm: publicUrl(import.meta.env.VITE_BGM_URL || 'sounds/bgm.mp3'),
   /** Legacy path still checked as fallback */
-  bgmLegacy: '/audio/bgm.mp3',
-  click: `${SOUND_DIR}/click.wav`,
-  select: `${SOUND_DIR}/select.wav`,
-  success: `${SOUND_DIR}/success.wav`,
-  thunderstorm: `${SOUND_DIR}/ambience-thunderstorm.mp3`,
+  bgmLegacy: publicUrl('audio/bgm.mp3'),
+  click: publicUrl('sounds/click.wav'),
+  select: publicUrl('sounds/select.wav'),
+  success: publicUrl('sounds/success.wav'),
+  thunderstorm: publicUrl('sounds/ambience-thunderstorm.mp3'),
 } as const
 
 export type SfxName = 'click' | 'select' | 'success' | 'static'

@@ -2,6 +2,12 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { baiduPlantProxyPlugin } from './server/baiduPlantProxy.ts'
 
+function pagesBase() {
+  if (process.env.GITHUB_PAGES !== 'true') return '/'
+  const repo = process.env.GITHUB_REPOSITORY?.split('/')[1]
+  return `/${repo || 'betty-hideaway'}/`
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -17,6 +23,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    base: pagesBase(),
     plugins: [react(), baiduPlantProxyPlugin(apiKey || undefined, secretKey || undefined)],
   }
 })

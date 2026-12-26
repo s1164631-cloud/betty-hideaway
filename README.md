@@ -1,6 +1,6 @@
-# Cyber Monet Garden · 賽博莫納花園
+# Betty's Hideaway · Betty 的祕密基地
 
-Interactive web demo based on the Cyber Monet Garden PRD.
+Interactive garden demo. Local preview uses the Vite dev server. The public site is GitHub Pages.
 
 ## Run
 
@@ -8,6 +8,14 @@ Interactive web demo based on the Cyber Monet Garden PRD.
 npm install
 npm run dev
 ```
+
+## GitHub Pages
+
+Pushing `master` builds the site and publishes it at:
+
+https://s1164631-cloud.github.io/betty-hideaway/
+
+GitHub Pages is static, so Baidu plant identify is unavailable there and the garden falls back to local color matching. Local `npm run dev` still uses the Baidu proxy when `.env` keys are set.
 
 ## Demo features
 

@@ -4,6 +4,7 @@ import {
   PLANT_LIBRARY,
   type PlantTemplate,
 } from '../data/plants'
+import { publicUrl } from './publicUrl'
 
 export type IdentifyResult = {
   plant: PlantTemplate
@@ -366,7 +367,7 @@ async function identifyWithBaidu(imageDataUrl: string): Promise<BaiduOutcome> {
 
     let res: Response
     try {
-      res = await fetch('/api/identify', {
+      res = await fetch(publicUrl('api/identify'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image }),
@@ -518,9 +519,14 @@ export async function identifyPlant(
   const image = await loadImageData(imageDataUrl)
   const profile = analyzeColors(image)
   const local = identifyLocal(profile)
+  const remoteMissing =
+    attempt.error === 'HTTP 404' ||
+    /failed to fetch|networkerror|load failed|請求逾時/i.test(attempt.error)
   return {
     ...local,
-    note: `百度植物識別失敗（${attempt.error}），已改用本機色彩分析`,
+    note: remoteMissing
+      ? undefined
+      : `百度植物識別失敗（${attempt.error}），已改用本機色彩分析`,
   }
 }
 
