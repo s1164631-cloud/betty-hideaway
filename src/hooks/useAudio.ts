@@ -11,17 +11,20 @@ export function useAudio() {
   const [bgmOn, setBgmOn] = useState(false)
   const [bgmMissingFile, setBgmMissingFile] = useState(false)
   const [bgmTrack, setBgmTrack] = useState<BgmTrack | null>(null)
-  const unlocking = useRef(false)
+  const unlocking = useRef<Promise<void> | null>(null)
 
   const unlock = useCallback(async () => {
-    if (unlocking.current) {
-      setUnlocked(audioEngine.isUnlocked)
-      return
+    if (!unlocking.current) {
+      unlocking.current = audioEngine
+        .unlock()
+        .then((ok) => {
+          setUnlocked(ok)
+        })
+        .finally(() => {
+          unlocking.current = null
+        })
     }
-    unlocking.current = true
-    const ok = await audioEngine.unlock()
-    setUnlocked(ok)
-    unlocking.current = false
+    await unlocking.current
   }, [])
 
   useEffect(() => {
@@ -79,8 +82,9 @@ export function useAudio() {
   )
 
   const playLetterBgm = useCallback(async () => {
+    const started = audioEngine.playLetterBgm()
     if (!audioEngine.isUnlocked) await unlock()
-    return audioEngine.playLetterBgm()
+    return (await started) || audioEngine.playLetterBgm()
   }, [unlock])
 
   const stopLetterBgm = useCallback(() => {
