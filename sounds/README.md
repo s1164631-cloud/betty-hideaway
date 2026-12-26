@@ -15,6 +15,7 @@ Tracks rotate with the garden clock. A finished song crossfades into the next on
 | `bgm-sleep.mp3` | Sleep — Scott Buckley | night |
 | `bgm-the-swan.mp3` | The Swan — The Soundlings | dusk, night |
 | `bgm-rainy-mood.mp3` | Rainy Mood — FSM Team | drizzle days |
+| `bgm-santa-lucia.mp3` | Santa Lucia | letter appears and opens |
 | `ambience-thunderstorm.mp3` | Thunderstorm — YouTube Audio Library | drizzle ambience |
 
 Required credits:
@@ -37,6 +38,7 @@ https://audionautix.com
 https://creativecommons.org/licenses/by/4.0/
 
 The Swan — The Soundlings
+Santa Lucia
 Thunderstorm — YouTube Audio Library
 Forest Wind Summer — YouTube Audio Library
 Soft Wind — YouTube Audio Library
