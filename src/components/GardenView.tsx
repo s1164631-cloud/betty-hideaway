@@ -261,6 +261,8 @@ export function GardenView({
     minute: '2-digit',
   })
   const drizzle = isDrizzleDay(now)
+  const cameraVideo =
+    (handEnabled || blowEnabled) && handStatus === 'ready' ? handVideo : null
 
   const ordered = useMemo(
     () => [...flowers].sort((a, b) => a.y - b.y),
@@ -270,9 +272,26 @@ export function GardenView({
   return (
     <div
       ref={viewRef}
-      className={`garden-view tod-${timeOfDay}${drizzle ? ' is-drizzle' : ''}`}
+      className={`garden-view tod-${timeOfDay}${drizzle ? ' is-drizzle' : ''}${
+        cameraVideo ? ' has-camera-bg' : ''
+      }`}
       style={{ ['--wind' as string]: windStrength }}
     >
+      {cameraVideo && (
+        <div className="hand-camera-bg" aria-hidden>
+          <video
+            ref={(el) => {
+              if (el && el.srcObject !== cameraVideo.srcObject) {
+                el.srcObject = cameraVideo.srcObject
+                void el.play().catch(() => undefined)
+              }
+            }}
+            muted
+            playsInline
+            autoPlay
+          />
+        </div>
+      )}
       <div className="sky" />
       <div className="mist" style={{ ['--wind' as string]: windStrength }} />
       <div className={`water ${windStrength > 0.08 ? 'is-windy' : ''}`}>
@@ -396,7 +415,6 @@ export function GardenView({
           y={cursorY}
           state={gestureState}
           active={handEnabled && (handActive || gestureState === 'move')}
-          video={handStatus === 'ready' ? handVideo : null}
         />
       )}
 
