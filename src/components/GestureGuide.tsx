@@ -4,7 +4,7 @@ import type { GestureState } from '../lib/handGesture'
 const HAND_STEPS = [
   {
     title: '伸出手掌',
-    body: '將手對準左下角視窗，畫面中會出現半透明手勢游標，跟著你的掌心移動。',
+    body: '將手對準鏡頭，花園背景會顯示攝影機畫面，半透明手勢游標會跟著你的掌心移動。',
     icon: '👋',
   },
   {
@@ -27,7 +27,7 @@ const HAND_STEPS = [
 const BLOW_STEPS = [
   {
     title: '允許攝影機',
-    body: '開啟揮手風動後，請允許瀏覽器使用攝影機。左下角會出現手勢視窗。',
+    body: '開啟揮手風動後，請允許瀏覽器使用攝影機。攝影機畫面會成為花園底層背景。',
     icon: '📷',
   },
   {
@@ -142,7 +142,7 @@ export function GestureCoach({
   const text = !handReady
     ? '正在啟動手勢追蹤，請允許攝影機權限…'
     : !handActive
-      ? '請將手移入畫面（看左下角視窗）'
+      ? '請將手移入攝影機畫面'
       : COACH[gestureState]
 
   return (
